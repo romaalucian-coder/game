@@ -1,13 +1,41 @@
 <!DOCTYPE html>
 <html>
-<body style="background:black;color:lime;text-align:center;">
+<head>
+  <title>Cleaning Game</title>
+  <style>
+    body {
+      margin: 0;
+      background: black;
+      color: lime;
+      font-family: Arial;
+      text-align: center;
+    }
+    h1 { font-size: 40px; }
+    #hud {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      font-size: 24px;
+    }
+    video {
+      width: 80%;
+      border: 3px solid lime;
+      margin-top: 60px;
+    }
+  </style>
+</head>
+
+<body>
 
 <h1>🧼 CLEANING GAME</h1>
-<div id="score">Score: 0</div>
-<div id="combo">Combo: 0</div>
+
+<div id="hud">
+  <div id="score">Score: 0</div>
+  <div id="combo">Combo: 0</div>
+</div>
 
 <video id="video" autoplay></video>
-<canvas id="canvas"></canvas>
+<canvas id="canvas" style="display:none;"></canvas>
 
 <script>
 let score = 0;
@@ -18,35 +46,19 @@ const video = document.getElementById("video");
 const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
 
-// WebRTC receive
-const pc = new RTCPeerConnection();
-const ws = new WebSocket("wss://ws.ifelse.io");
+// 🔴 THIS CAPTURES YOUR PHONE STREAM TAB
+navigator.mediaDevices.getDisplayMedia({ video: true })
+.then(stream => {
+  video.srcObject = stream;
+});
 
-pc.ontrack = e => {
-  video.srcObject = e.streams[0];
-};
-
-pc.onicecandidate = e => {
-  if (e.candidate) ws.send(JSON.stringify({ candidate: e.candidate }));
-};
-
-ws.onmessage = async msg => {
-  const data = JSON.parse(msg.data);
-
-  if (data.offer) {
-    await pc.setRemoteDescription(data.offer);
-    const answer = await pc.createAnswer();
-    await pc.setLocalDescription(answer);
-    ws.send(JSON.stringify({ answer }));
-  }
-
-  if (data.candidate) {
-    await pc.addIceCandidate(data.candidate);
-  }
-};
-
-// AI detection
+// 🎮 AI MOTION DETECTION
 function detect() {
+  if (video.videoWidth === 0) {
+    requestAnimationFrame(detect);
+    return;
+  }
+
   canvas.width = video.videoWidth;
   canvas.height = video.videoHeight;
 
@@ -61,12 +73,11 @@ function detect() {
       if (d > 30) diff++;
     }
 
-    if (diff > 15000) {
+    if (diff > 20000) {
       combo++;
       score += combo;
-
       updateUI();
-      jarvisHype();
+      jarvis();
     } else {
       combo = 0;
     }
@@ -81,24 +92,26 @@ function updateUI() {
   document.getElementById("combo").innerText = "Combo: " + combo;
 }
 
-// JARVIS VOICE 🔥
-function jarvisHype() {
-  const lines = [
-    "Excellent work.",
-    "You're improving efficiency.",
-    "Keep going.",
-    "Outstanding cleaning performance.",
-    "Combo streak detected."
-  ];
+// 🤖 JARVIS VOICE
+function jarvis() {
+  if (Math.random() > 0.7) {
+    const lines = [
+      "Excellent work.",
+      "You're doing great.",
+      "Keep going.",
+      "Cleaning efficiency increased.",
+      "Combo streak detected."
+    ];
 
-  const msg = new SpeechSynthesisUtterance(
-    lines[Math.floor(Math.random() * lines.length)]
-  );
+    let msg = new SpeechSynthesisUtterance(
+      lines[Math.floor(Math.random() * lines.length)]
+    );
 
-  msg.rate = 0.95;
-  msg.pitch = 0.8;
+    msg.rate = 0.9;
+    msg.pitch = 0.8;
 
-  speechSynthesis.speak(msg);
+    speechSynthesis.speak(msg);
+  }
 }
 
 video.addEventListener("play", detect);
